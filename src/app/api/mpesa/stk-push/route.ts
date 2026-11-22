@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
     const result = await initiateStkPush(phone);
 
-    if (result.ResponseCode !== '0') {
+    if (result.ResponseCode !== '0' && result.success !== true) {
       return NextResponse.json(
         { error: result.ResponseDescription || 'STK push failed.' },
         { status: 502 }

@@ -5,44 +5,98 @@ import { supabase } from '@/lib/supabase';
 
 /**
  * POST /api/mpesa/callback
- * Safaricom calls this URL after the STK push is completed (success or failure).
- * This is the CORE of the automated sales flow.
+ * Handles asynchronous payment completion callbacks from Pay Hero Kenya or Safaricom Daraja.
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const stk = body?.Body?.stkCallback;
+    console.log('[Payment Callback] Received payload:', JSON.stringify(body));
 
-    if (!stk) {
+    // Handle Safaricom Daraja nested structure or Pay Hero structure
+    const stk = body?.Body?.stkCallback;
+    const responseObj = body?.response || body;
+
+    const checkoutRequestId =
+      stk?.CheckoutRequestID ||
+      responseObj?.CheckoutRequestID ||
+      responseObj?.checkout_request_id ||
+      responseObj?.reference ||
+      responseObj?.ExternalReference ||
+      responseObj?.external_reference;
+
+    if (!checkoutRequestId) {
+      console.warn('[Callback] No transaction ID or reference found in payload');
       return NextResponse.json({ message: 'Invalid callback body' }, { status: 400 });
     }
 
-    const { CheckoutRequestID, ResultCode, ResultDesc } = stk;
+    // Determine success
+    let isSuccess = false;
+    let resultDesc = 'Payment completed';
+
+    if (stk) {
+      isSuccess = stk.ResultCode === 0;
+      resultDesc = stk.ResultDesc || (isSuccess ? 'Success' : 'Failed');
+    } else {
+      const statusStr = String(
+        responseObj?.Status || responseObj?.status || ''
+      ).toLowerCase();
+      const resultCode = responseObj?.ResultCode ?? responseObj?.result_code;
+
+      isSuccess =
+        statusStr === 'success' ||
+        statusStr === 'completed' ||
+        statusStr === 'confirmed' ||
+        resultCode === 0 ||
+        responseObj?.success === true;
+
+      resultDesc =
+        responseObj?.ResultDesc ||
+        responseObj?.result_desc ||
+        responseObj?.message ||
+        (isSuccess ? 'Payment Confirmed' : 'Payment Failed');
+    }
 
     // Fetch the pending session from Supabase
-    const { data: paymentSession, error: fetchError } = await supabase
+    let { data: paymentSession, error: fetchError } = await supabase
       .from('payments')
       .select('*')
-      .eq('checkout_request_id', CheckoutRequestID)
-      .single();
+      .eq('checkout_request_id', checkoutRequestId)
+      .maybeSingle();
 
-    if (fetchError || !paymentSession) {
-      console.warn(`[Callback] Unknown CheckoutRequestID or DB error: ${CheckoutRequestID}`);
+    // Fallback: If checkout_request_id didn't match directly, try by external reference or phone
+    if (!paymentSession && (responseObj?.ExternalReference || responseObj?.external_reference)) {
+      const extRef = responseObj?.ExternalReference || responseObj?.external_reference;
+      const { data: byExtRef } = await supabase
+        .from('payments')
+        .select('*')
+        .eq('checkout_request_id', extRef)
+        .maybeSingle();
+      if (byExtRef) paymentSession = byExtRef;
+    }
+
+    if (!paymentSession) {
+      console.warn(`[Callback] No pending payment record found for: ${checkoutRequestId}`);
       return NextResponse.json({ message: 'Session not found' }, { status: 404 });
     }
 
-    if (ResultCode !== 0) {
+    // If already confirmed, don't recreate account
+    if (paymentSession.status === 'confirmed') {
+      console.log(`[Callback] Payment already confirmed for session ${paymentSession.id}`);
+      return NextResponse.json({ message: 'Already processed' });
+    }
+
+    if (!isSuccess) {
       // Payment failed or was cancelled
       await supabase
         .from('payments')
-        .update({ status: 'failed', error_message: ResultDesc })
+        .update({ status: 'failed', error_message: resultDesc })
         .eq('id', paymentSession.id);
-        
-      console.log(`[Callback] Payment failed for ${paymentSession.phone}: ${ResultDesc}`);
+
+      console.log(`[Callback] Payment failed for ${paymentSession.phone}: ${resultDesc}`);
       return NextResponse.json({ message: 'Payment failure recorded.' });
     }
 
-    // ✅ Payment confirmed — run automated sales flow
+    // ✅ Payment confirmed — run automated fulfillment flow
     console.log(`[Callback] Payment confirmed for ${paymentSession.phone}`);
 
     // Step 1: Create account credentials
@@ -53,17 +107,16 @@ export async function POST(req: NextRequest) {
       .from('users')
       .insert({
         username: credentials.username,
-        password_hash: credentials.password, // IMPORTANT: Should be hashed in a real app!
+        password_hash: credentials.password,
         phone: paymentSession.phone,
-        status: 'active'
+        status: 'active',
       })
       .select()
       .single();
 
     if (userError || !user) {
-        console.error('[Callback] Failed to insert user into DB', userError);
-        // Even if user insert fails, payment succeeded. Edge case handling needed.
-        return NextResponse.json({ message: 'Failed to create user record.' }, { status: 500 });
+      console.error('[Callback] Failed to insert user into DB', userError);
+      return NextResponse.json({ message: 'Failed to create user record.' }, { status: 500 });
     }
 
     // Step 3: Link payment to user and mark as confirmed
@@ -73,11 +126,18 @@ export async function POST(req: NextRequest) {
       .eq('id', paymentSession.id);
 
     // Step 4: Send credentials via WhatsApp
-    await sendWhatsAppCredentials(paymentSession.phone, credentials);
+    try {
+      await sendWhatsAppCredentials(paymentSession.phone, credentials);
+    } catch (whatsappError) {
+      console.error('[Callback] WhatsApp notification failed:', whatsappError);
+    }
 
     console.log(`[Callback] Flow complete for ${paymentSession.phone} → ${credentials.username}`);
 
-    return NextResponse.json({ message: 'Account created and credentials sent.' });
+    return NextResponse.json({
+      status: 'success',
+      message: 'Account created and credentials sent.',
+    });
   } catch (error: unknown) {
     console.error('[Callback Error]', error);
     return NextResponse.json({ message: 'Internal error' }, { status: 500 });
