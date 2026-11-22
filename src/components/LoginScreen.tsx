@@ -220,19 +220,19 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
               className="pay-btn mpesa" 
               onClick={() => window.open('https://wa.me/254793612801?text=Hello,%20I%20would%20like%20to%20get%20AlphaDollars%20Premium%20using%20M-Pesa.', '_blank')}
             >
-              <img src="https://upload.wikimedia.org/wikipedia/commons/1/15/M-PESA_LOGO-01.svg" alt="M-Pesa" />
+              <span>M-PESA</span>
             </button>
             <button 
               className="pay-btn paypal" 
               onClick={() => window.open('https://wa.me/254793612801?text=Hello,%20I%20would%20like%20to%20get%20AlphaDollars%20Premium%20using%20PayPal.', '_blank')}
             >
-              <img src="https://cdn.simpleicons.org/paypal/00457C" alt="PayPal" />
+              <span>PayPal</span>
             </button>
             <button 
               className="pay-btn binance" 
               onClick={() => window.open('https://wa.me/254793612801?text=Hello,%20I%20would%20like%20to%20get%20AlphaDollars%20Premium%20using%20Binance.', '_blank')}
             >
-              <img src="https://cdn.simpleicons.org/binance/F3BA2F" alt="Binance" />
+              <span>Binance</span>
             </button>
           </div>
         </div>
@@ -516,16 +516,18 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
         }
 
         .pay-btn {
-          width: 56px;
-          height: 40px;
+          min-width: 72px;
+          height: 36px;
           border-radius: 8px;
           display: flex;
           align-items: center;
           justify-content: center;
           transition: all 0.2s ease;
-          background: white;
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.15);
           cursor: pointer;
+          font-size: 0.75rem;
+          font-weight: 800;
+          padding: 0 10px;
         }
 
         .pay-btn:hover {
@@ -533,15 +535,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         }
 
-        .pay-btn.mpesa { background: #fff; padding: 4px; }
-        .pay-btn.paypal { background: #fff; padding: 8px; }
-        .pay-btn.binance { background: #1E2329; padding: 8px; border-color: #F3BA2F; }
-
-        .pay-btn img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
-        }
+        .pay-btn.mpesa { background: #10b981; color: white; border-color: #059669; }
+        .pay-btn.paypal { background: #0070ba; color: white; border-color: #003087; }
+        .pay-btn.binance { background: #f3ba2f; color: #1e2026; border-color: #d99f18; }
 
         .premium-access {
           text-align: center;
