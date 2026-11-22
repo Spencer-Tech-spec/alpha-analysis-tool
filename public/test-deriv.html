@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head><title>Deriv WS Test</title></head>
+<body>
+<h2>Deriv WebSocket Diagnostics</h2>
+<div id="status">Connecting...</div>
+<pre id="log" style="background:#111;color:#0f0;padding:15px;max-height:400px;overflow:auto"></pre>
+<script>
+const logEl = document.getElementById('log');
+const statusEl = document.getElementById('status');
+function log(msg) {
+  logEl.textContent += '\n' + new Date().toISOString().slice(11, 19) + ' ' + msg;
+}
+
+const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+ws.onopen = () => {
+  statusEl.textContent = 'CONNECTED!';
+  statusEl.style.color = 'green';
+  log('Connected to wss://ws.derivws.com/websockets/v3?app_id=1089');
+  
+  // Test ticks_history for 1HZ10V
+  log('Sending ticks_history for 1HZ10V (count: 1000)...');
+  ws.send(JSON.stringify({
+    ticks_history: '1HZ10V',
+    adjust_start_time: 1,
+    count: 1000,
+    end: 'latest',
+    style: 'ticks'
+  }));
+
+  // Test live ticks
+  log('Subscribing to live ticks for 1HZ10V...');
+  ws.send(JSON.stringify({
+    ticks: '1HZ10V',
+    subscribe: 1
+  }));
+};
+
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  if (data.error) {
+    log('ERROR: ' + JSON.stringify(data.error));
+  }
+  if (data.history) {
+    log('SUCCESS: Received ' + (data.history.prices ? data.history.prices.length : 0) + ' history ticks! Latest: ' + data.history.prices.slice(-1)[0]);
+  }
+  if (data.tick) {
+    log('LIVE TICK: ' + data.tick.symbol + ' => ' + data.tick.quote);
+  }
+};
+
+ws.onerror = (e) => {
+  statusEl.textContent = 'ERROR';
+  statusEl.style.color = 'red';
+  log('WebSocket Error event');
+};
+
+ws.onclose = (e) => {
+  log('WebSocket Closed: code ' + e.code + ', reason: ' + e.reason);
+};
+</script>
+</body>
+</html>

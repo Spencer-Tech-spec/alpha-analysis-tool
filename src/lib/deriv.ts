@@ -1,8 +1,8 @@
 "use client";
 
-const APP_ID = 1089;
+const APP_ID = process.env.NEXT_PUBLIC_DERIV_APP_ID || 1089;
 const WS_URL = `wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`;
-const API_TOKEN = 'jLcvdUQ4sYUtFxE';
+const API_TOKEN = process.env.NEXT_PUBLIC_DERIV_API_TOKEN || 'jLcvdUQ4sYUtFxE';
 
 export type TickData = {
   quote: number;
@@ -14,118 +14,163 @@ export class DerivClient {
   private ws: WebSocket | null = null;
   private subscribers: ((data: TickData) => void)[] = [];
   private historySubscribers: ((data: TickData[]) => void)[] = [];
-  private currentSymbol: string = 'R_10';
-  private isAuthorized: boolean = false;
+  private currentSymbol: string = '1HZ10V';
+  private pingInterval: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  connect(symbol: string = 'R_10') {
-    if (this.ws && this.currentSymbol === symbol && this.ws.readyState === WebSocket.OPEN) {
-      return;
-    }
-    
-    if (this.ws) {
-      if (this.ws.readyState === WebSocket.OPEN && this.isAuthorized) {
-        this.switchSymbol(symbol);
-      } else {
-        this.currentSymbol = symbol;
-      }
-      return;
-    }
-
+  connect(symbol: string = '1HZ10V') {
     this.currentSymbol = symbol;
 
-    this.ws = new WebSocket(WS_URL);
+    // If WebSocket is already open, immediately re-request history and live ticks
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      console.log(`[Deriv] WebSocket already open. Re-subscribing to ${symbol}...`);
+      this.subscribe(symbol);
+      return;
+    }
 
-    this.ws.onopen = () => {
-      console.log('Connected to Deriv WebSocket');
-      this.isAuthorized = true;
-      this.subscribe(this.currentSymbol);
-    };
+    // If connecting, wait for onopen
+    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) {
+      console.log(`[Deriv] WebSocket is connecting. Will subscribe to ${symbol} on open.`);
+      return;
+    }
 
-    this.ws.onmessage = (msg) => {
-      const data = JSON.parse(msg.data);
-      
-      // Removed authorization message handler
-
-      if (data.tick) {
-        const tick: TickData = {
-          quote: data.tick.quote,
-          symbol: data.tick.symbol,
-          epoch: data.tick.epoch,
-        };
-        this.subscribers.forEach(cb => cb(tick));
-      }
-
-      if (data.history) {
-        const historyTicks: TickData[] = data.history.prices.map((price: number, i: number) => ({
-          quote: price,
-          symbol: this.currentSymbol,
-          epoch: data.history.times[i],
-        }));
-        this.historySubscribers.forEach(cb => cb(historyTicks));
-      }
-    };
-
-    this.ws.onclose = () => {
-      console.log('Disconnected from Deriv');
-      this.ws = null;
-      this.isAuthorized = false;
-      setTimeout(() => this.connect(this.currentSymbol), 3000);
-    };
+    // Otherwise, create a new connection
+    this.initWebSocket(symbol);
   }
 
-  private authorize() {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({
-        authorize: API_TOKEN
-      }));
+  private initWebSocket(symbol: string) {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+
+    try {
+      console.log(`[Deriv] Connecting to ${WS_URL}...`);
+      this.ws = new WebSocket(WS_URL);
+
+      this.ws.onopen = () => {
+        console.log(`[Deriv] Connected to Deriv WebSocket! Subscribing to ${this.currentSymbol}...`);
+        this.subscribe(this.currentSymbol);
+        this.startPing();
+      };
+
+      this.ws.onmessage = (msg) => {
+        try {
+          const data = JSON.parse(msg.data);
+
+          if (data.error) {
+            console.error('[Deriv API Error]', data.error.code, data.error.message);
+            return;
+          }
+
+          if (data.tick) {
+            const tick: TickData = {
+              quote: data.tick.quote,
+              symbol: data.tick.symbol,
+              epoch: data.tick.epoch,
+            };
+            this.subscribers.forEach((cb) => {
+              try { cb(tick); } catch (e) { console.error('[Deriv Tick Callback Error]', e); }
+            });
+          }
+
+          if (data.history && data.history.prices) {
+            console.log(`[Deriv] Received history: ${data.history.prices.length} ticks for ${this.currentSymbol}`);
+            const historyTicks: TickData[] = data.history.prices.map((price: number, i: number) => ({
+              quote: price,
+              symbol: this.currentSymbol,
+              epoch: data.history.times ? data.history.times[i] : Date.now() / 1000,
+            }));
+            this.historySubscribers.forEach((cb) => {
+              try { cb(historyTicks); } catch (e) { console.error('[Deriv History Callback Error]', e); }
+            });
+          }
+        } catch (e) {
+          console.error('[Deriv Parse Error]', e);
+        }
+      };
+
+      this.ws.onerror = (err) => {
+        console.error('[Deriv WebSocket Error]', err);
+      };
+
+      this.ws.onclose = (event) => {
+        console.warn(`[Deriv] Disconnected from Deriv (code: ${event.code}, reason: ${event.reason || 'None'}). Reconnecting in 3s...`);
+        this.stopPing();
+        this.ws = null;
+        this.reconnectTimeout = setTimeout(() => {
+          this.connect(this.currentSymbol);
+        }, 3000);
+      };
+    } catch (err) {
+      console.error('[Deriv Connection Error]', err);
     }
   }
 
-  private subscribe(symbol: string) {
-    if (this.ws?.readyState === WebSocket.OPEN && this.isAuthorized) {
+  private startPing() {
+    this.stopPing();
+    this.pingInterval = setInterval(() => {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ ping: 1 }));
+      }
+    }, 25000);
+  }
+
+  private stopPing() {
+    if (this.pingInterval) {
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
+    }
+  }
+
+  public subscribe(symbol: string) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    try {
       // 1. Clear old subscriptions
       this.ws.send(JSON.stringify({ forget_all: "ticks" }));
-      
+
       // 2. Fetch last 1000 ticks for percentage sync
       this.ws.send(JSON.stringify({
         ticks_history: symbol,
         adjust_start_time: 1,
         count: 1000,
         end: "latest",
-        style: "ticks"
+        style: "ticks",
       }));
 
       // 3. Start live subscription
       this.ws.send(JSON.stringify({
         ticks: symbol,
-        subscribe: 1
+        subscribe: 1,
       }));
+    } catch (e) {
+      console.error('[Deriv Subscribe Error]', e);
     }
   }
 
   switchSymbol(symbol: string) {
-    if (this.currentSymbol === symbol && this.ws?.readyState === WebSocket.OPEN) return;
-    
     this.currentSymbol = symbol;
-    if (this.ws?.readyState === WebSocket.OPEN && this.isAuthorized) {
-      this.ws.send(JSON.stringify({
-        forget_all: "ticks"
-      }));
-      setTimeout(() => this.subscribe(symbol), 500);
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.subscribe(symbol);
+    } else {
+      this.connect(symbol);
     }
   }
 
   onTick(callback: (data: TickData) => void) {
     this.subscribers.push(callback);
     return () => {
-      this.subscribers = this.subscribers.filter(cb => cb !== callback);
+      this.subscribers = this.subscribers.filter((cb) => cb !== callback);
     };
   }
 
   onHistory(callback: (data: TickData[]) => void) {
     this.historySubscribers.push(callback);
     return () => {
-      this.historySubscribers = this.historySubscribers.filter(cb => cb !== callback);
+      this.historySubscribers = this.historySubscribers.filter((cb) => cb !== callback);
     };
   }
 }

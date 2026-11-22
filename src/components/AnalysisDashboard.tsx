@@ -351,9 +351,9 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       <div className="pro-header">
         <div className="header-left">
           <h2>AlphaDollars</h2>
-          <div className="status-badge">
+          <div className={`status-badge ${!isAnalyzing ? 'idle' : ''}`}>
             <div className="dot pulse"></div>
-            <span>Connected</span>
+            <span>{isAnalyzing ? (price ? 'Connected' : 'Connecting...') : 'Ready - Click Start Scan'}</span>
           </div>
         </div>
         {price && (
@@ -474,7 +474,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         </div>
         <button className="btn-generate" onClick={handleGenerateSignal} disabled={!isAnalyzing || totalTicks < 1000}>
           <Zap size={18} fill="#f59e0b" color="#f59e0b" />
-          <span>Generate Signal</span>
+          <span>{isAnalyzing && totalTicks < 1000 ? `Syncing Data (${totalTicks}/1000)...` : 'Generate Signal'}</span>
         </button>
       </div>
 
@@ -560,8 +560,11 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         .pro-header { display: flex; justify-content: space-between; align-items: center; }
         .header-left h2 { font-size: 1.2rem; font-weight: 900; }
         .status-badge { display: flex; align-items: center; gap: 6px; background: rgba(16, 185, 129, 0.15); padding: 4px 12px; border-radius: 999px; border: 1px solid #10b981; }
+        .status-badge.idle { background: rgba(148, 163, 184, 0.15); border-color: #64748b; }
         .status-badge span { color: #10b981; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
+        .status-badge.idle span { color: #94a3b8; }
         .status-badge .dot { width: 6px; height: 6px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; }
+        .status-badge.idle .dot { background: #94a3b8; box-shadow: none; animation: none; }
         .dot.pulse { animation: shadowPulse 2s infinite; }
         @keyframes shadowPulse { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
 
