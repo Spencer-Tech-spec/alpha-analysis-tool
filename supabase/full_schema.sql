@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS payments (
   id                   UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   checkout_request_id  TEXT NOT NULL UNIQUE,
   phone                TEXT NOT NULL,
-  amount               NUMERIC(10, 2) NOT NULL DEFAULT 3000,
+  amount               NUMERIC(10, 2) NOT NULL DEFAULT 5000,
   status               TEXT NOT NULL DEFAULT 'pending'
                          CHECK (status IN ('pending', 'confirmed', 'failed')),
   user_id              UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -59,3 +59,61 @@ BEGIN
     CREATE POLICY "Service role full access on payments" ON payments FOR ALL USING (true) WITH CHECK (true);
   END IF;
 END $$;
+
+
+-- 4. MANUAL & CASH PAYMENT SUPPORT
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'mpesa';
+ALTER TABLE payments ALTER COLUMN checkout_request_id DROP NOT NULL;
+
+-- Function: Activate existing user when they pay cash
+CREATE OR REPLACE FUNCTION activate_cash_user(
+  identifier TEXT,
+  amount_paid NUMERIC DEFAULT 5000,
+  admin_note TEXT DEFAULT 'Paid in cash'
+)
+RETURNS TABLE (
+  user_id UUID,
+  username TEXT,
+  phone TEXT,
+  email TEXT,
+  new_status TEXT,
+  payment_recorded BOOLEAN
+) 
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_user_id UUID;
+  v_username TEXT;
+  v_phone TEXT;
+  v_email TEXT;
+BEGIN
+  SELECT id, users.username, users.phone, users.email
+    INTO v_user_id, v_username, v_phone, v_email
+    FROM users
+   WHERE users.phone = identifier 
+      OR users.email = identifier 
+      OR users.username = identifier
+   LIMIT 1;
+
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'User "%" not found.', identifier;
+  END IF;
+
+  UPDATE users SET status = 'active' WHERE id = v_user_id;
+
+  INSERT INTO payments (
+    checkout_request_id, phone, amount, status, user_id, payment_method, error_message
+  ) VALUES (
+    'CASH_' || to_char(now(), 'YYYYMMDD_HH24MISS'),
+    COALESCE(v_phone, identifier),
+    amount_paid,
+    'confirmed',
+    v_user_id,
+    'cash',
+    admin_note
+  );
+
+  RETURN QUERY SELECT v_user_id, v_username, v_phone, v_email, 'active'::TEXT, TRUE;
+END;
+$$;

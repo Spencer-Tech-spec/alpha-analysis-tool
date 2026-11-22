@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const amountStr = process.env.MPESA_AMOUNT || '3000';
+    const amountStr = process.env.MPESA_AMOUNT || '5000';
     const amount = parseFloat(amountStr);
 
     // Store a pending session in Supabase keyed by CheckoutRequestID

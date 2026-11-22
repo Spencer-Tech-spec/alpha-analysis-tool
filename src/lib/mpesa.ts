@@ -40,7 +40,7 @@ export interface StkPushResult {
  */
 export async function initiateStkPush(phone: string): Promise<StkPushResult> {
   const formattedPhone = formatPhone(phone);
-  const amount = MPESA_AMOUNT || '3000';
+  const amount = MPESA_AMOUNT || '5000';
   const callbackUrl =
     MPESA_CALLBACK_URL ||
     `${APP_URL || 'https://alpha-analysis-tool.vercel.app'}/api/mpesa/callback`;

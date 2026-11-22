@@ -108,7 +108,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ onClose }) => {
           <div className="pm-body">
             <div className="pm-price-badge">
               <ShieldCheck size={14} color="#f59e0b" />
-              <span>Ksh {process.env.NEXT_PUBLIC_MPESA_AMOUNT || '3000'} &mdash; Lifetime Access</span>
+              <span>Ksh {process.env.NEXT_PUBLIC_MPESA_AMOUNT || '5000'} &mdash; Lifetime Access</span>
             </div>
 
             <div className="pm-field">

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS payments (
   id                   UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   checkout_request_id  TEXT NOT NULL UNIQUE,
   phone                TEXT NOT NULL,
-  amount               NUMERIC(10, 2) NOT NULL DEFAULT 3000,
+  amount               NUMERIC(10, 2) NOT NULL DEFAULT 5000,
   status               TEXT NOT NULL DEFAULT 'pending'
                          CHECK (status IN ('pending', 'confirmed', 'failed')),
   user_id              UUID REFERENCES users(id) ON DELETE SET NULL,
