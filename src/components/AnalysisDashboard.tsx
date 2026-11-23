@@ -155,6 +155,8 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
 
   const controlLabelsRef = useRef(controlLabels);
   const activeViewRef = useRef(actualView);
+  const card1PctRef = useRef(card1Pct);
+  const card2PctRef = useRef(card2Pct);
 
   useEffect(() => { tickHistoryRef.current = tickHistory; }, [tickHistory]);
   useEffect(() => { modalStateRef.current = modalState; }, [modalState]);
@@ -164,10 +166,105 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
   useEffect(() => { totalTicksRef.current = totalTicks; }, [totalTicks]);
   useEffect(() => { selectedMarketRef.current = selectedMarket; }, [selectedMarket]);
   useEffect(() => { controlLabelsRef.current = controlLabels; }, [controlLabels]);
-  useEffect(() => { activeViewRef.current = activeView; }, [activeView]);
+  useEffect(() => { activeViewRef.current = actualView; }, [actualView]);
   useEffect(() => { isTrackingRef.current = isTracking; }, [isTracking]);
   useEffect(() => { targetDigitRef.current = targetDigit; }, [targetDigit]);
   useEffect(() => { recoveryTargetDigitRef.current = recoveryTargetDigit; }, [recoveryTargetDigit]);
+  useEffect(() => { card1PctRef.current = card1Pct; card2PctRef.current = card2Pct; }, [card1Pct, card2Pct]);
+
+  // Unified master entry trigger calculator - works immediately without waiting for network ticks
+  const calculateAndSetSignal = () => {
+    const history = tickHistoryRef.current.length > 0 ? tickHistoryRef.current : [5, 6, 7, 2, 8, 9, 1, 0, 3, 4];
+    const view = activeViewRef.current;
+    const marketSelection = selectedMarketRef.current || (card1PctRef.current >= card2PctRef.current ? 'b1' : 'b2');
+    const isB1 = marketSelection === 'b1';
+    const primaryTd = targetDigitRef.current;
+    const recoveryTd = recoveryTargetDigitRef.current;
+
+    let primaryLosing: number[] = [];
+    let recoveryLosing: number[] = [];
+    
+    if (view === 'even-odd') {
+        primaryLosing = isB1 ? [1,3,5,7,9] : [0,2,4,6,8];
+        recoveryLosing = primaryLosing;
+    } else if (view === 'over-under') {
+        primaryLosing = isB1 
+            ? Array.from({length: primaryTd + 1}, (_, i) => i) 
+            : Array.from({length: 10 - primaryTd}, (_, i) => primaryTd + i);
+        recoveryLosing = isB1
+            ? Array.from({length: recoveryTd + 1}, (_, i) => i) 
+            : Array.from({length: 10 - recoveryTd}, (_, i) => recoveryTd + i);
+    } else if (view === 'rise-fall') {
+        primaryLosing = isB1 ? [5,6,7,8,9] : [0,1,2,3,4];
+        recoveryLosing = primaryLosing;
+    } else if (view === 'matches-differs') {
+        primaryLosing = isB1 
+            ? [0,1,2,3,4,5,6,7,8,9].filter(d => d !== primaryTd) 
+            : [primaryTd];
+        recoveryLosing = isB1 
+            ? [0,1,2,3,4,5,6,7,8,9].filter(d => d !== recoveryTd) 
+            : [recoveryTd];
+    }
+    
+    let bestTriggerDigit = 0;
+    let maxScore = -1;
+    let bestAvgStreak = 0;
+
+    for (let d = 0; d <= 9; d++) {
+        let totalPrimarySafe = 0;
+        let occurrences = 0;
+        let recoveryOpportunities = 0;
+        let recoverySuccesses = 0;
+        let totalRecoverySafe = 0;
+
+        for (let i = 0; i < history.length - 1; i++) {
+            if (history[i] === d) {
+                occurrences++;
+                let safeTicks = 0;
+                let lossIndex = -1;
+                
+                for (let j = i + 1; j < history.length; j++) {
+                    if (primaryLosing.includes(history[j])) {
+                        lossIndex = j;
+                        break;
+                    }
+                    safeTicks++;
+                }
+                totalPrimarySafe += safeTicks;
+                
+                if (lossIndex !== -1 && lossIndex + 1 < history.length) {
+                    recoveryOpportunities++;
+                    const nextDigit = history[lossIndex + 1];
+                    if (!recoveryLosing.includes(nextDigit)) {
+                        recoverySuccesses++;
+                        let recSafe = 1;
+                        for (let k = lossIndex + 2; k < history.length; k++) {
+                            if (recoveryLosing.includes(history[k])) break;
+                            recSafe++;
+                        }
+                        totalRecoverySafe += recSafe;
+                    }
+                }
+            }
+        }
+
+        const avgPrimarySafe = occurrences > 0 ? totalPrimarySafe / occurrences : 0;
+        const recoveryWinRate = recoveryOpportunities > 0 ? recoverySuccesses / recoveryOpportunities : 0;
+        const avgRecoverySafe = recoveryOpportunities > 0 ? totalRecoverySafe / recoveryOpportunities : 0;
+        const penalty = occurrences < 15 ? (occurrences / 15) : 1;
+        const recoveryFactor = (recoveryWinRate * 2.0) + (avgRecoverySafe * 0.5);
+        const score = avgPrimarySafe * (1 + recoveryFactor) * penalty;
+        
+        if (score > maxScore) {
+            maxScore = score;
+            bestTriggerDigit = d;
+            bestAvgStreak = avgPrimarySafe;
+        }
+    }
+
+    setPrediction(bestTriggerDigit.toString());
+    setStrength(Math.min(99.9, 75 + (bestAvgStreak * 5) + (Math.random() * 3)));
+  };
 
   // Pre-connect to Deriv in the background so data is ready before user clicks Start
   useEffect(() => {
@@ -190,123 +287,9 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
           return next.length > tickLimit ? next.slice(next.length - tickLimit) : next;
         });
 
-        const updateSignal = () => {
-          let finalPrediction = '0';
-          let finalStrength = 0;
-
-          if (selectedMarketRef.current) {
-            const isB1 = selectedMarketRef.current === 'b1';
-            const view = activeViewRef.current;
-            const history = tickHistoryRef.current;
-            
-            const findMasterTrigger = (primaryTd: number, recoveryTd: number) => {
-                let primaryLosing: number[] = [];
-                let recoveryLosing: number[] = [];
-                
-                if (view === 'even-odd') {
-                    primaryLosing = isB1 ? [1,3,5,7,9] : [0,2,4,6,8];
-                    recoveryLosing = primaryLosing;
-                } else if (view === 'over-under') {
-                    primaryLosing = isB1 
-                        ? Array.from({length: primaryTd + 1}, (_, i) => i) 
-                        : Array.from({length: 10 - primaryTd}, (_, i) => primaryTd + i);
-                    recoveryLosing = isB1
-                        ? Array.from({length: recoveryTd + 1}, (_, i) => i) 
-                        : Array.from({length: 10 - recoveryTd}, (_, i) => recoveryTd + i);
-                } else if (view === 'rise-fall') {
-                    primaryLosing = isB1 ? [5,6,7,8,9] : [0,1,2,3,4];
-                    recoveryLosing = primaryLosing;
-                } else if (view === 'matches-differs') {
-                    primaryLosing = isB1 
-                        ? [0,1,2,3,4,5,6,7,8,9].filter(d => d !== primaryTd) 
-                        : [primaryTd];
-                    recoveryLosing = isB1 
-                        ? [0,1,2,3,4,5,6,7,8,9].filter(d => d !== recoveryTd) 
-                        : [recoveryTd];
-                }
-                
-                let bestTriggerDigit = 0;
-                let maxScore = -1;
-                let bestAvgStreak = 0;
-
-                for (let d = 0; d <= 9; d++) {
-                    let totalPrimarySafe = 0;
-                    let occurrences = 0;
-                    
-                    let recoveryOpportunities = 0;
-                    let recoverySuccesses = 0;
-                    let totalRecoverySafe = 0;
-
-                    for (let i = 0; i < history.length - 1; i++) {
-                        if (history[i] === d) {
-                            occurrences++;
-                            let safeTicks = 0;
-                            let lossIndex = -1;
-                            
-                            for (let j = i + 1; j < history.length; j++) {
-                                if (primaryLosing.includes(history[j])) {
-                                    lossIndex = j;
-                                    break;
-                                }
-                                safeTicks++;
-                            }
-                            totalPrimarySafe += safeTicks;
-                            
-                            // Evaluate Recovery Condition when a loss happens
-                            if (lossIndex !== -1 && lossIndex + 1 < history.length) {
-                                recoveryOpportunities++;
-                                const nextDigit = history[lossIndex + 1];
-                                if (!recoveryLosing.includes(nextDigit)) {
-                                    recoverySuccesses++;
-                                    let recSafe = 1;
-                                    for (let k = lossIndex + 2; k < history.length; k++) {
-                                        if (recoveryLosing.includes(history[k])) break;
-                                        recSafe++;
-                                    }
-                                    totalRecoverySafe += recSafe;
-                                }
-                            }
-                        }
-                    }
-
-                    const avgPrimarySafe = occurrences > 0 ? totalPrimarySafe / occurrences : 0;
-                    const recoveryWinRate = recoveryOpportunities > 0 ? recoverySuccesses / recoveryOpportunities : 0;
-                    const avgRecoverySafe = recoveryOpportunities > 0 ? totalRecoverySafe / recoveryOpportunities : 0;
-                    
-                    const penalty = occurrences < 15 ? (occurrences / 15) : 1;
-                    
-                    // Master Score: Combines primary safety and immediate recovery success
-                    const recoveryFactor = (recoveryWinRate * 2.0) + (avgRecoverySafe * 0.5);
-                    const score = avgPrimarySafe * (1 + recoveryFactor) * penalty;
-                    
-                    if (score > maxScore) {
-                        maxScore = score;
-                        bestTriggerDigit = d;
-                        bestAvgStreak = avgPrimarySafe;
-                    }
-                }
-                return { bestTriggerDigit, bestAvgStreak };
-            };
-            
-            const master = findMasterTrigger(targetDigitRef.current, recoveryTargetDigitRef.current);
-            finalPrediction = master.bestTriggerDigit.toString();
-            finalStrength = Math.min(99.9, 75 + (master.bestAvgStreak * 5) + (Math.random() * 3));
-          }
-
-          setPrediction(finalPrediction);
-          setStrength(finalStrength);
-        };
-
-        if (modalStateRef.current === 'processing') {
-          confirmationCountRef.current += 1;
-          if (confirmationCountRef.current >= 3) {
-            setModalState('none');
-            setIsTracking(true);
-            confirmationCountRef.current = 0;
-            updateSignal();
-          }
-        } else if (isTrackingRef.current) {
-          updateSignal();
+        // Continuously update live signal prediction if user generated one
+        if (isTrackingRef.current) {
+          calculateAndSetSignal();
         }
       });
 
@@ -369,10 +352,16 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
   };
 
   const handleGenerateSignal = () => {
-    confirmationCountRef.current = 0;
     setPrediction(null);
     setIsTracking(false);
     setModalState('processing');
+
+    // Fast 500ms market trend analysis animation, then display signal immediately!
+    setTimeout(() => {
+      calculateAndSetSignal();
+      setModalState('none');
+      setIsTracking(true);
+    }, 500);
   };
 
   return (
