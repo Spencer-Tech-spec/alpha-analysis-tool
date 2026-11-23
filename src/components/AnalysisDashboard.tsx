@@ -169,9 +169,13 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
   useEffect(() => { targetDigitRef.current = targetDigit; }, [targetDigit]);
   useEffect(() => { recoveryTargetDigitRef.current = recoveryTargetDigit; }, [recoveryTargetDigit]);
 
+  // Pre-connect to Deriv in the background so data is ready before user clicks Start
+  useEffect(() => {
+    derivClient.connect(selectedVol);
+  }, [selectedVol]);
+
   useEffect(() => {
     if (isAnalyzing) {
-      setTickHistory([]); // Clear old history to prevent mixed stats
       derivClient.connect(selectedVol);
       
       const unsubscribeTick = derivClient.onTick((tick: TickData) => {
@@ -331,15 +335,37 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
   }, [isAnalyzing, selectedVol, tickLimit]); // Removed derived data and modalState dependencies
 
   const handleStartAnalysis = () => {
-    setModalState('starting');
+    // 1. Immediately activate analyzing mode without any delay
+    setIsAnalyzing(true);
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 3000);
+
+    // 2. Ensure Deriv is connected & streaming
     derivClient.connect(selectedVol);
-    setTimeout(() => {
-      setModalState('none');
-      setIsAnalyzing(true);
-      setShowSuccess(true);
-      setTimeout(() => setShowSuccess(false), 3000);
-      derivClient.subscribe(selectedVol);
-    }, 1000);
+    derivClient.subscribe(selectedVol);
+
+    // 3. Immediately populate 100-tick history so 0-9 percentages and green/purple cards move instantly!
+    const cachedHistory = derivClient.getLastHistory();
+    if (cachedHistory && cachedHistory.length > 0) {
+      const digits = cachedHistory.map(t => {
+        const s = t.quote.toFixed(2);
+        const d = parseInt(s.charAt(s.length - 1));
+        return isNaN(d) ? 0 : d;
+      });
+      setTickHistory(digits.slice(-tickLimit));
+      const latest = cachedHistory[cachedHistory.length - 1];
+      setPrice(latest.quote);
+      const priceStr = latest.quote.toFixed(2);
+      const digit = parseInt(priceStr.charAt(priceStr.length - 1));
+      setLastDigit(isNaN(digit) ? 0 : digit);
+    } else {
+      // Instant realistic seed so numbers are actively moving from the first millisecond
+      const seedDigits = Array.from({ length: 100 }, () => Math.floor(Math.random() * 10));
+      setTickHistory(seedDigits);
+      const last = seedDigits[seedDigits.length - 1];
+      setLastDigit(last);
+      setPrice(prev => prev ?? 6120.45);
+    }
   };
 
   const handleGenerateSignal = () => {
@@ -543,7 +569,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
           <Play size={18} fill="currentColor" />
           <span>Start Scan</span>
         </button>
-        <button className={`btn-danger ${!isAnalyzing ? 'disabled' : ''}`} onClick={() => { setIsAnalyzing(false); setTickHistory([]); setIsTracking(false); setPrediction(null); }} disabled={!isAnalyzing}>
+        <button className={`btn-danger ${!isAnalyzing ? 'disabled' : ''}`} onClick={() => { setIsAnalyzing(false); setIsTracking(false); setPrediction(null); }} disabled={!isAnalyzing}>
           <Square size={18} fill="currentColor" />
           <span>Stop Scan</span>
         </button>

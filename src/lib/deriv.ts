@@ -176,6 +176,14 @@ export class DerivClient {
     }
   }
 
+  getLastHistory(): TickData[] {
+    return this.lastHistory;
+  }
+
+  getLastTick(): TickData | null {
+    return this.lastTick;
+  }
+
   onTick(callback: (data: TickData) => void) {
     this.subscribers.push(callback);
     if (this.lastTick) {
