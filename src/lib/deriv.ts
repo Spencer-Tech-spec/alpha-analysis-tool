@@ -17,14 +17,21 @@ export class DerivClient {
   private currentSymbol: string = '1HZ10V';
   private pingInterval: ReturnType<typeof setInterval> | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private lastHistory: TickData[] = [];
+  private lastTick: TickData | null = null;
 
   connect(symbol: string = '1HZ10V') {
+    const isNewSymbol = this.currentSymbol !== symbol;
     this.currentSymbol = symbol;
 
-    // If WebSocket is already open, immediately re-request history and live ticks
+    // If WebSocket is already open, immediately switch or re-request history and live ticks
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      console.log(`[Deriv] WebSocket already open. Re-subscribing to ${symbol}...`);
-      this.subscribe(symbol);
+      if (isNewSymbol) {
+        this.switchSymbol(symbol);
+      } else {
+        console.log(`[Deriv] WebSocket already open. Subscribing to ${symbol}...`);
+        this.subscribe(symbol);
+      }
       return;
     }
 
@@ -69,6 +76,7 @@ export class DerivClient {
               symbol: data.tick.symbol,
               epoch: data.tick.epoch,
             };
+            this.lastTick = tick;
             this.subscribers.forEach((cb) => {
               try { cb(tick); } catch (e) { console.error('[Deriv Tick Callback Error]', e); }
             });
@@ -81,6 +89,7 @@ export class DerivClient {
               symbol: this.currentSymbol,
               epoch: data.history.times ? data.history.times[i] : Date.now() / 1000,
             }));
+            this.lastHistory = historyTicks;
             this.historySubscribers.forEach((cb) => {
               try { cb(historyTicks); } catch (e) { console.error('[Deriv History Callback Error]', e); }
             });
@@ -129,21 +138,13 @@ export class DerivClient {
     }
 
     try {
-      // 1. Clear old subscriptions
-      this.ws.send(JSON.stringify({ forget_all: "ticks" }));
-
-      // 2. Fetch last 1000 ticks for percentage sync
+      // Fetch 100 ticks and subscribe to real-time stream in one official request
       this.ws.send(JSON.stringify({
         ticks_history: symbol,
         adjust_start_time: 1,
-        count: 1000,
+        count: 100,
         end: "latest",
         style: "ticks",
-      }));
-
-      // 3. Start live subscription
-      this.ws.send(JSON.stringify({
-        ticks: symbol,
         subscribe: 1,
       }));
     } catch (e) {
@@ -152,9 +153,19 @@ export class DerivClient {
   }
 
   switchSymbol(symbol: string) {
+    const prevSymbol = this.currentSymbol;
     this.currentSymbol = symbol;
+    this.lastHistory = [];
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.subscribe(symbol);
+      // Unsubscribe previous ticks stream before starting new symbol
+      try {
+        this.ws.send(JSON.stringify({ forget_all: "ticks" }));
+      } catch (e) {
+        console.error('[Deriv Switch Error]', e);
+      }
+      setTimeout(() => {
+        this.subscribe(symbol);
+      }, 100);
     } else {
       this.connect(symbol);
     }
@@ -162,6 +173,9 @@ export class DerivClient {
 
   onTick(callback: (data: TickData) => void) {
     this.subscribers.push(callback);
+    if (this.lastTick) {
+      try { callback(this.lastTick); } catch (e) { console.error(e); }
+    }
     return () => {
       this.subscribers = this.subscribers.filter((cb) => cb !== callback);
     };
@@ -169,6 +183,9 @@ export class DerivClient {
 
   onHistory(callback: (data: TickData[]) => void) {
     this.historySubscribers.push(callback);
+    if (this.lastHistory.length > 0) {
+      try { callback(this.lastHistory); } catch (e) { console.error(e); }
+    }
     return () => {
       this.historySubscribers = this.historySubscribers.filter((cb) => cb !== callback);
     };

@@ -19,19 +19,13 @@ ws.onopen = () => {
   log('Connected to wss://ws.derivws.com/websockets/v3?app_id=1089');
   
   // Test ticks_history for 1HZ10V
-  log('Sending ticks_history for 1HZ10V (count: 1000)...');
+  log('Sending ticks_history for 1HZ10V (count: 100)...');
   ws.send(JSON.stringify({
     ticks_history: '1HZ10V',
     adjust_start_time: 1,
-    count: 1000,
+    count: 100,
     end: 'latest',
-    style: 'ticks'
-  }));
-
-  // Test live ticks
-  log('Subscribing to live ticks for 1HZ10V...');
-  ws.send(JSON.stringify({
-    ticks: '1HZ10V',
+    style: 'ticks',
     subscribe: 1
   }));
 };

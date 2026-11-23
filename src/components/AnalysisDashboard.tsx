@@ -36,7 +36,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
   const [lastDigit, setLastDigit] = useState<number | null>(null);
   const [tickHistory, setTickHistory] = useState<number[]>([]);
   const [selectedVol, setSelectedVol] = useState('1HZ10V');
-  const [tickLimit, setTickLimit] = useState(1000);
+  const [tickLimit, setTickLimit] = useState(100);
   const [prediction, setPrediction] = useState<string | null>(null);
   const [strength, setStrength] = useState<number>(0);
   const [selectedMarket, setSelectedMarket] = useState<'b1' | 'b2' | null>(null);
@@ -307,12 +307,20 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       });
 
       const unsubscribeHistory = derivClient.onHistory((history: TickData[]) => {
+        if (!history || history.length === 0) return;
         const digits = history.map(t => {
           const s = t.quote.toFixed(2);
           const d = parseInt(s.charAt(s.length - 1));
           return isNaN(d) ? 0 : d;
         });
         setTickHistory(digits.slice(-tickLimit));
+
+        // Immediately update price and last digit from latest history tick
+        const latest = history[history.length - 1];
+        setPrice(latest.quote);
+        const priceStr = latest.quote.toFixed(2);
+        const digit = parseInt(priceStr.charAt(priceStr.length - 1));
+        setLastDigit(isNaN(digit) ? 0 : digit);
       });
 
       return () => {
@@ -329,6 +337,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       setIsAnalyzing(true);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
+      derivClient.subscribe(selectedVol);
     }, 1000);
   };
 
@@ -472,9 +481,9 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
             {controlLabels.b2}
           </button>
         </div>
-        <button className="btn-generate" onClick={handleGenerateSignal} disabled={!isAnalyzing || totalTicks < 1000}>
+        <button className="btn-generate" onClick={handleGenerateSignal} disabled={!isAnalyzing || totalTicks < 100}>
           <Zap size={18} fill="#f59e0b" color="#f59e0b" />
-          <span>{isAnalyzing && totalTicks < 1000 ? `Syncing Data (${totalTicks}/1000)...` : 'Generate Signal'}</span>
+          <span>{isAnalyzing && totalTicks < 100 ? `Syncing Data (${totalTicks}/100)...` : 'Generate Signal'}</span>
         </button>
       </div>
 
@@ -544,7 +553,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
           <div className="step-modal elite">
             <div className="loader-ring"></div>
             <h3>{modalState === 'starting' ? 'Establishing Market Sync' : `Generating Best Market Signal`}</h3>
-            <p>{modalState === 'starting' ? 'Calibrating price history...' : `Analyzing 1000-tick statistical trends...`}</p>
+            <p>{modalState === 'starting' ? 'Calibrating price history...' : `Analyzing 100-tick statistical trends...`}</p>
           </div>
         </div>
       )}
