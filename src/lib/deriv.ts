@@ -138,13 +138,18 @@ export class DerivClient {
     }
 
     try {
-      // Fetch 100 ticks and subscribe to real-time stream in one official request
+      // 1. Fetch 100 ticks for immediate percentage calculation
       this.ws.send(JSON.stringify({
         ticks_history: symbol,
         adjust_start_time: 1,
         count: 100,
         end: "latest",
         style: "ticks",
+      }));
+
+      // 2. Subscribe to real-time live tick stream
+      this.ws.send(JSON.stringify({
+        ticks: symbol,
         subscribe: 1,
       }));
     } catch (e) {

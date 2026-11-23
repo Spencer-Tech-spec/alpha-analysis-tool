@@ -29,7 +29,7 @@ interface AnalysisDashboardProps {
 }
 
 const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNavigate }) => {
-  const [isAnalyzing, setIsAnalyzing] = useState(true);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [modalState, setModalState] = useState<'none' | 'starting' | 'processing'>('none');
   const [showSuccess, setShowSuccess] = useState(false);
   const [price, setPrice] = useState<number | null>(null);
@@ -332,6 +332,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
 
   const handleStartAnalysis = () => {
     setModalState('starting');
+    derivClient.connect(selectedVol);
     setTimeout(() => {
       setModalState('none');
       setIsAnalyzing(true);
