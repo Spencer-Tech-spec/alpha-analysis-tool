@@ -498,7 +498,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
           </button>
         </div>
         <button className="btn-generate" onClick={handleGenerateSignal} disabled={!isAnalyzing || totalTicks < 100}>
-          <Zap size={18} fill="#f59e0b" color="#f59e0b" />
+          <Zap size={18} fill="#ff7a1a" color="#ff7a1a" />
           <span>{isAnalyzing && totalTicks < 100 ? `Syncing Data (${totalTicks}/100)...` : 'Generate Signal'}</span>
         </button>
       </div>
@@ -506,7 +506,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       {prediction && (
         <div className="result-card animate-slide-in favor">
           <div className="confidence-meter">
-            <Target size={14} color="#f59e0b" />
+            <Target size={14} color="#ff7a1a" />
             <span>Market Strength: {strength.toFixed(1)}%</span>
           </div>
           <span className="result-label">Master Entry Trigger (Wait For):</span>
@@ -521,7 +521,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       {actualView === 'matches-differs' && (
         <div className="advanced-stats-card animate-fade">
           <div className="section-title" style={{ marginBottom: '12px' }}>
-            <Activity size={16} color="#f59e0b" />
+            <Activity size={16} color="#ff7a1a" />
             <span>Advanced Match Stats</span>
           </div>
           <div className="adv-grid">
@@ -577,7 +577,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
       <style jsx>{`
         .analysis-view { padding: 16px; display: flex; flex-direction: column; gap: 16px; max-width: 450px; margin: 0 auto; background: #081225; min-height: 100vh; color: white; }
         
-        .price-monitor { background: rgba(0,0,0,0.3); border: 1px solid #1e293b; padding: 4px 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-family: monospace; color: #10b981; font-weight: 700; font-size: 0.85rem; }
+        .price-monitor { background: rgba(0,0,0,0.3); border: 1px solid #0f2147; padding: 4px 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-family: monospace; color: #10b981; font-weight: 700; font-size: 0.85rem; }
         .pulse-red { color: #ef4444; animation: blink 1s infinite; }
         @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
 
@@ -585,27 +585,27 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         .pro-header { display: flex; justify-content: space-between; align-items: center; }
         .header-left h2 { font-size: 1.2rem; font-weight: 900; }
         .status-badge { display: flex; align-items: center; gap: 6px; background: rgba(16, 185, 129, 0.15); padding: 4px 12px; border-radius: 999px; border: 1px solid #10b981; }
-        .status-badge.idle { background: rgba(148, 163, 184, 0.15); border-color: #64748b; }
+        .status-badge.idle { background: rgba(148, 163, 184, 0.15); border-color: #7d8fb0; }
         .status-badge span { color: #10b981; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
-        .status-badge.idle span { color: #94a3b8; }
+        .status-badge.idle span { color: #93a4c3; }
         .status-badge .dot { width: 6px; height: 6px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; }
-        .status-badge.idle .dot { background: #94a3b8; box-shadow: none; animation: none; }
+        .status-badge.idle .dot { background: #93a4c3; box-shadow: none; animation: none; }
         .dot.pulse { animation: shadowPulse 2s infinite; }
         @keyframes shadowPulse { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
 
         .selection-card { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .input-field label { font-size: 0.7rem; color: #94a3b8; font-weight: 700; margin-bottom: 4px; display: block; }
-        .select-wrapper select { width: 100%; background: #0f172a; border: 1px solid #1e293b; color: white; padding: 12px; border-radius: 8px; font-size: 0.8rem; appearance: none; }
+        .input-field label { font-size: 0.7rem; color: #93a4c3; font-weight: 700; margin-bottom: 4px; display: block; }
+        .select-wrapper select { width: 100%; background: #081329; border: 1px solid #0f2147; color: white; padding: 12px; border-radius: 8px; font-size: 0.8rem; appearance: none; }
         
         .digit-summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-        .digit-item { background: rgba(255,255,255,0.03); border: 1px solid #1e293b; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: all 0.1s ease; }
+        .digit-item { background: rgba(255,255,255,0.03); border: 1px solid #0f2147; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: all 0.1s ease; }
         .digit-item.active { border-color: #ef4444; background: rgba(239,68,68,0.2); transform: scale(1.1); box-shadow: 0 0 15px rgba(239,68,68,0.3); }
         .digit-item .d { font-weight: 900; font-size: 1rem; }
-        .digit-item .p { font-size: 0.55rem; color: #94a3b8; }
+        .digit-item .p { font-size: 0.55rem; color: #93a4c3; }
         
         .trading-controls { background: rgba(255,255,255,0.02); padding: 16px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
         .control-pills { display: flex; gap: 10px; }
-        .pill { flex: 1; padding: 12px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 0.8rem; color: white; background: #1e293b; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; }
+        .pill { flex: 1; padding: 12px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 0.8rem; color: white; background: #0f2147; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; }
         .pill:hover { background: #334155; }
         .pill.green.active { background: rgba(16, 185, 129, 0.2); border-color: #10b981; color: #10b981; }
         .pill.red.active { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #ef4444; }
@@ -621,10 +621,10 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         .ou-bar { height: 100%; background: rgba(255, 255, 255, 0.9); border-radius: 999px; transition: width 0.3s ease; }
         .target-digit-selector-group { display: flex; flex-direction: column; gap: 16px; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 12px; }
         .target-digit-selector { display: flex; flex-direction: column; gap: 8px; }
-        .target-digit-selector label { font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+        .target-digit-selector label { font-size: 0.75rem; font-weight: 700; color: #93a4c3; text-transform: uppercase; letter-spacing: 0.05em; }
         .recovery-selector label { color: #fca5a5; }
         .td-row { display: flex; gap: 6px; flex-wrap: wrap; }
-        .td-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #1e293b; background: transparent; color: #94a3b8; font-weight: 700; font-size: 0.875rem; transition: all 0.2s; cursor: pointer; }
+        .td-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #0f2147; background: transparent; color: #93a4c3; font-weight: 700; font-size: 0.875rem; transition: all 0.2s; cursor: pointer; }
         .td-btn:hover { border-color: #3b82f6; color: white; }
         .td-btn.active { background: #3b82f6; color: white; border-color: #3b82f6; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3); }
         .recovery-selector .td-btn:hover { border-color: #ef4444; color: white; }
@@ -634,30 +634,30 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
         
         .results-container { display: flex; gap: 12px; margin-bottom: 16px; }
-        .result-card { flex: 1; background: #0f172a; border: 2px solid #f59e0b; padding: 24px; border-radius: 16px; text-align: center; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
-        .result-card.recovery { border-color: #ef4444; background: linear-gradient(135deg, #0f172a 0%, #3f1515 100%); }
-        .confidence-meter { display: flex; align-items: center; justify-content: center; gap: 6px; color: #f59e0b; font-size: 0.7rem; font-weight: 800; margin-bottom: 12px; }
+        .result-card { flex: 1; background: #081329; border: 2px solid #ff7a1a; padding: 24px; border-radius: 16px; text-align: center; background: linear-gradient(135deg, #081329 0%, #0f2147 100%); }
+        .result-card.recovery { border-color: #ef4444; background: linear-gradient(135deg, #081329 0%, #3f1515 100%); }
+        .confidence-meter { display: flex; align-items: center; justify-content: center; gap: 6px; color: #ff7a1a; font-size: 0.7rem; font-weight: 800; margin-bottom: 12px; }
         .result-card.recovery .confidence-meter { color: #ef4444; }
-        .result-label { font-size: 0.8rem; color: #94a3b8; font-weight: 700; display: block; margin-bottom: 12px; }
+        .result-label { font-size: 0.8rem; color: #93a4c3; font-weight: 700; display: block; margin-bottom: 12px; }
         .result-value { font-size: 4rem; font-weight: 900; color: white; line-height: 1; margin-bottom: 12px; }
         .result-value.recovery-val { color: #fca5a5; }
         .result-footer { display: flex; align-items: center; justify-content: center; gap: 6px; color: #10b981; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
         .result-card.recovery .result-footer { color: #ef4444; }
         
         .dist-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .dist-box { background: #1e293b; padding: 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; border: 1px solid #334155; }
-        .dist-box .l { font-size: 0.6rem; color: #94a3b8; text-transform: uppercase; }
+        .dist-box { background: #0f2147; padding: 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; border: 1px solid #334155; }
+        .dist-box .l { font-size: 0.6rem; color: #93a4c3; text-transform: uppercase; }
         .dist-box .v { font-weight: 900; font-size: 1rem; }
         
-        .advanced-stats-card { background: rgba(255,255,255,0.03); border: 1px solid #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+        .advanced-stats-card { background: rgba(255,255,255,0.03); border: 1px solid #0f2147; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
         .adv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
         .adv-item { background: rgba(0,0,0,0.2); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
-        .adv-label { font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; font-weight: 800; line-height: 1.2; }
+        .adv-label { font-size: 0.65rem; color: #93a4c3; text-transform: uppercase; font-weight: 800; line-height: 1.2; }
         .adv-val { font-size: 2rem; font-weight: 900; line-height: 1; }
         .adv-val.hot { color: #ef4444; }
         .adv-val.cold { color: #60a5fa; }
-        .adv-val.pattern { color: #f59e0b; }
-        .adv-sub { font-size: 0.6rem; color: #64748b; }
+        .adv-val.pattern { color: #ff7a1a; }
+        .adv-sub { font-size: 0.6rem; color: #7d8fb0; }
         
         .master-actions { display: flex; gap: 12px; }
         .master-actions button { flex: 1; padding: 16px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 900; color: white; cursor: pointer; }
@@ -665,7 +665,7 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ activeView, onNav
         .btn-danger { background: #ef4444; }
         
         .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 9999; display: flex; align-items: center; justify-content: center; }
-        .step-modal { background: #0f172a; padding: 32px; border-radius: 20px; text-align: center; border: 1px solid #1e293b; width: 80%; max-width: 300px; }
+        .step-modal { background: #081329; padding: 32px; border-radius: 20px; text-align: center; border: 1px solid #0f2147; width: 80%; max-width: 300px; }
         .loader-ring { width: 40px; height: 40px; border: 4px solid rgba(59,130,246,0.1); border-top-color: #3b82f6; border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>

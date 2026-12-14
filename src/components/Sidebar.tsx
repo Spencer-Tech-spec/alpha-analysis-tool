@@ -79,7 +79,7 @@ const Sidebar: React.FC<SidebarProps> = ({ stats }) => {
           padding: 12px;
           font-size: 0.75rem;
           font-weight: 600;
-          color: #64748b;
+          color: #7d8fb0;
           text-transform: uppercase;
           letter-spacing: 0.05em;
         }
@@ -107,18 +107,18 @@ const Sidebar: React.FC<SidebarProps> = ({ stats }) => {
 
         .metric-label {
           font-size: 0.75rem;
-          color: #64748b;
+          color: #7d8fb0;
           font-weight: 500;
         }
 
         .metric-value {
           font-size: 1.125rem;
           font-weight: 700;
-          color: #1e293b;
+          color: #0f2147;
         }
 
         .metric-value.positive {
-          color: var(--accent-green);
+          color: var(--accent-orange);
         }
 
         .metric-value.negative {
@@ -130,7 +130,7 @@ const Sidebar: React.FC<SidebarProps> = ({ stats }) => {
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #94a3b8;
+          color: #93a4c3;
           font-size: 0.875rem;
         }
       `}</style>

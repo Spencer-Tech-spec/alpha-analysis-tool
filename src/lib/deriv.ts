@@ -2,7 +2,6 @@
 
 const APP_ID = process.env.NEXT_PUBLIC_DERIV_APP_ID || 1089;
 const WS_URL = `wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`;
-const API_TOKEN = process.env.NEXT_PUBLIC_DERIV_API_TOKEN || 'jLcvdUQ4sYUtFxE';
 
 export type TickData = {
   quote: number;

@@ -121,7 +121,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ isOpen, onClose, onNavigate, 
           }
 
           .sidebar-title {
-            color: var(--accent-green);
+            color: var(--accent-orange);
             font-size: 0.75rem;
             font-weight: 800;
             letter-spacing: 0.1em;
@@ -172,7 +172,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ isOpen, onClose, onNavigate, 
 
           .menu-item.active {
             background: rgba(16, 185, 129, 0.1);
-            color: var(--accent-green);
+            color: var(--accent-orange);
           }
 
           .item-icon {

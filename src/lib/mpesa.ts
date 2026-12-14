@@ -10,7 +10,7 @@ const {
   MPESA_SHORTCODE,
   MPESA_PASSKEY,
   MPESA_CALLBACK_URL,
-  MPESA_AMOUNT,
+  MPESA_CALLBACK_SECRET,
   APP_URL,
 } = process.env;
 
@@ -38,12 +38,14 @@ export interface StkPushResult {
  * Initiates an M-Pesa STK Push via Pay Hero Kenya.
  * Automatically falls back to Safaricom Daraja if Pay Hero is not configured.
  */
-export async function initiateStkPush(phone: string): Promise<StkPushResult> {
+export async function initiateStkPush(phone: string, amountKes: number): Promise<StkPushResult> {
   const formattedPhone = formatPhone(phone);
-  const amount = MPESA_AMOUNT || '5000';
-  const callbackUrl =
+  const amount = String(amountKes);
+  const baseCallback =
     MPESA_CALLBACK_URL ||
     `${APP_URL || 'https://alpha-analysis-tool.vercel.app'}/api/mpesa/callback`;
+  // The callback endpoint rejects requests without this secret, so nobody can forge a "paid" call.
+  const callbackUrl = `${baseCallback}${baseCallback.includes('?') ? '&' : '?'}secret=${encodeURIComponent(MPESA_CALLBACK_SECRET || '')}`;
 
   // === 1. PAY HERO KENYA INTEGRATION ===
   if (PAYHERO_AUTH_TOKEN || (PAYHERO_API_USERNAME && PAYHERO_API_PASSWORD)) {
@@ -110,7 +112,7 @@ export async function initiateStkPush(phone: string): Promise<StkPushResult> {
     PhoneNumber: formattedPhone,
     CallBackURL: callbackUrl,
     AccountReference: 'AlphaDollars',
-    TransactionDesc: 'AlphaDollars Premium Access',
+    TransactionDesc: 'AlphaDollars Access',
   };
 
   const { data } = await axios.post(

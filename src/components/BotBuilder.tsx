@@ -115,7 +115,7 @@ const BotBuilder = () => {
           align-items: center;
           gap: 10px;
           font-weight: 700;
-          color: #1e293b;
+          color: #0f2147;
           font-size: 0.875rem;
         }
 
@@ -152,7 +152,7 @@ const BotBuilder = () => {
         }
 
         .cat-arrow {
-          color: #94a3b8;
+          color: #93a4c3;
         }
 
         .canvas-area {
@@ -214,12 +214,12 @@ const BotBuilder = () => {
           display: flex;
           justify-content: space-between;
           font-size: 0.875rem;
-          color: #64748b;
+          color: #7d8fb0;
         }
 
         .param-value {
           font-weight: 700;
-          color: #1e293b;
+          color: #0f2147;
         }
 
         .logic-rule, .logic-action {
@@ -249,7 +249,7 @@ const BotBuilder = () => {
           border-radius: 9999px;
           backdrop-filter: blur(4px);
           border: 1px solid #e2e8f0;
-          color: #64748b;
+          color: #7d8fb0;
           font-size: 0.875rem;
           box-shadow: var(--card-shadow);
         }

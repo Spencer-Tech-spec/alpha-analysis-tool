@@ -14,21 +14,21 @@ const LandingDashboard: React.FC<LandingDashboardProps> = ({ onNavigate }) => {
       title: 'Market Analysis',
       desc: 'Comprehensive tools to analyze market trends and make informed trading decisions.',
       icon: BarChart3,
-      color: '#f97316' // Orange
+      color: '#ff7a1a' // Orange
     },
     {
       id: 'automated-bots',
       title: 'Automated Bots',
       desc: 'Deploy automated trading strategies that work 24/7 to capitalize on opportunities.',
       icon: Bot,
-      color: '#f97316'
+      color: '#ff7a1a'
     },
     {
       id: 'real-time-signals',
       title: 'Real-time Signals',
       desc: 'Get instant trading signals based on technical indicators and market conditions.',
       icon: Zap,
-      color: '#f97316'
+      color: '#ff7a1a'
     }
   ];
 
@@ -78,7 +78,7 @@ const LandingDashboard: React.FC<LandingDashboardProps> = ({ onNavigate }) => {
         .hero-section h1 {
           font-size: 1.5rem;
           font-weight: 800;
-          color: var(--accent-green);
+          color: var(--accent-orange);
           margin-bottom: 12px;
         }
 

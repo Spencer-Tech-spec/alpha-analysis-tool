@@ -1,31 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { getSessionUserId } from '@/lib/session';
 
 /**
  * GET /api/mpesa/status?checkoutRequestId=XXX
- * Frontend polls this every few seconds after the STK push to know if payment succeeded.
+ * Polled by the payment screen. Only the user who started the payment can read it.
  */
 export async function GET(req: NextRequest) {
-  const checkoutRequestId = req.nextUrl.searchParams.get('checkoutRequestId');
+  const userId = getSessionUserId(req);
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  const checkoutRequestId = req.nextUrl.searchParams.get('checkoutRequestId');
   if (!checkoutRequestId) {
     return NextResponse.json({ error: 'checkoutRequestId is required' }, { status: 400 });
   }
 
-  // Fetch the payment status from Supabase
-  const { data: session, error } = await supabase
+  const { data: payment } = await supabase
     .from('payments')
     .select('status, error_message')
     .eq('checkout_request_id', checkoutRequestId)
-    .single();
+    .eq('user_id', userId)
+    .maybeSingle();
 
-  if (error || !session) {
-    return NextResponse.json({ error: 'Session not found' }, { status: 404 });
-  }
-
-  return NextResponse.json({
-    status: session.status,
-    errorMessage: session.error_message,
-    // Don't expose credentials here — they were sent via WhatsApp
-  });
+  if (!payment) return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+  return NextResponse.json({ status: payment.status, errorMessage: payment.error_message });
 }

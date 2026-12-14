@@ -1,14 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAccount } from '@/lib/accountService';
-import { sendWhatsAppCredentials } from '@/lib/whatsapp';
+import { timingSafeEqual } from 'crypto';
 import { supabase } from '@/lib/supabase';
+
+function secretMatches(provided: string | null): boolean {
+  const expected = process.env.MPESA_CALLBACK_SECRET;
+  if (!expected || !provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * POST /api/mpesa/callback
- * Handles asynchronous payment completion callbacks from Pay Hero Kenya or Safaricom Daraja.
+ * Payment completion callback from Pay Hero Kenya or Safaricom Daraja.
+ * The callback URL we hand the provider carries ?secret=MPESA_CALLBACK_SECRET;
+ * anything without it is rejected, so a forged "success" can't activate an account.
  */
 export async function POST(req: NextRequest) {
   try {
+    if (!secretMatches(req.nextUrl.searchParams.get('secret'))) {
+      console.warn('[Callback] Rejected: missing or invalid secret');
+      return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+    }
+
     const body = await req.json();
     console.log('[Payment Callback] Received payload:', JSON.stringify(body));
 
@@ -56,14 +70,13 @@ export async function POST(req: NextRequest) {
         (isSuccess ? 'Payment Confirmed' : 'Payment Failed');
     }
 
-    // Fetch the pending session from Supabase
-    let { data: paymentSession, error: fetchError } = await supabase
+    // Fetch the pending payment (created by /api/mpesa/stk-push, so it already belongs to a user)
+    let { data: paymentSession } = await supabase
       .from('payments')
       .select('*')
       .eq('checkout_request_id', checkoutRequestId)
       .maybeSingle();
 
-    // Fallback: If checkout_request_id didn't match directly, try by external reference or phone
     if (!paymentSession && (responseObj?.ExternalReference || responseObj?.external_reference)) {
       const extRef = responseObj?.ExternalReference || responseObj?.external_reference;
       const { data: byExtRef } = await supabase
@@ -75,69 +88,58 @@ export async function POST(req: NextRequest) {
     }
 
     if (!paymentSession) {
-      console.warn(`[Callback] No pending payment record found for: ${checkoutRequestId}`);
+      console.warn(`[Callback] No payment record found for: ${checkoutRequestId}`);
       return NextResponse.json({ message: 'Session not found' }, { status: 404 });
     }
 
-    // If already confirmed, don't recreate account
     if (paymentSession.status === 'confirmed') {
-      console.log(`[Callback] Payment already confirmed for session ${paymentSession.id}`);
       return NextResponse.json({ message: 'Already processed' });
     }
 
     if (!isSuccess) {
-      // Payment failed or was cancelled
       await supabase
         .from('payments')
         .update({ status: 'failed', error_message: resultDesc })
         .eq('id', paymentSession.id);
-
-      console.log(`[Callback] Payment failed for ${paymentSession.phone}: ${resultDesc}`);
       return NextResponse.json({ message: 'Payment failure recorded.' });
     }
 
-    // ✅ Payment confirmed — run automated fulfillment flow
-    console.log(`[Callback] Payment confirmed for ${paymentSession.phone}`);
-
-    // Step 1: Create account credentials
-    const credentials = createAccount();
-
-    // Step 2: Save the user to Supabase
-    const { data: user, error: userError } = await supabase
-      .from('users')
-      .insert({
-        username: credentials.username,
-        password_hash: credentials.password,
-        phone: paymentSession.phone,
-        status: 'active',
-      })
-      .select()
-      .single();
-
-    if (userError || !user) {
-      console.error('[Callback] Failed to insert user into DB', userError);
-      return NextResponse.json({ message: 'Failed to create user record.' }, { status: 500 });
+    // Guard against underpayment when the provider reports the paid amount.
+    const metaAmount = stk?.CallbackMetadata?.Item?.find((i: { Name: string }) => i.Name === 'Amount')?.Value;
+    const paidAmount = Number(metaAmount ?? responseObj?.Amount ?? responseObj?.amount);
+    if (Number.isFinite(paidAmount) && paidAmount < Number(paymentSession.amount)) {
+      await supabase
+        .from('payments')
+        .update({ status: 'failed', error_message: `Amount paid (${paidAmount}) is less than required` })
+        .eq('id', paymentSession.id);
+      return NextResponse.json({ message: 'Underpayment recorded.' });
     }
 
-    // Step 3: Link payment to user and mark as confirmed
-    await supabase
+    // Mark confirmed only if still pending, so duplicate callbacks can't double-process.
+    const { data: claimed } = await supabase
       .from('payments')
-      .update({ status: 'confirmed', user_id: user.id })
-      .eq('id', paymentSession.id);
-
-    // Step 4: Send credentials via WhatsApp
-    try {
-      await sendWhatsAppCredentials(paymentSession.phone, credentials);
-    } catch (whatsappError) {
-      console.error('[Callback] WhatsApp notification failed:', whatsappError);
+      .update({ status: 'confirmed' })
+      .eq('id', paymentSession.id)
+      .eq('status', 'pending')
+      .select('id');
+    if (!claimed || claimed.length === 0) {
+      return NextResponse.json({ message: 'Already processed' });
     }
 
-    console.log(`[Callback] Flow complete for ${paymentSession.phone} → ${credentials.username}`);
+    if (paymentSession.user_id) {
+      const { error: activateError } = await supabase
+        .from('users')
+        .update({ status: 'active' })
+        .eq('id', paymentSession.user_id)
+        .neq('status', 'suspended');
+      if (activateError) {
+        console.error('[Callback] Failed to activate user', activateError);
+        return NextResponse.json({ message: 'Failed to activate user.' }, { status: 500 });
+      }
+    }
 
-    return NextResponse.json({
-      status: 'success',
-      message: 'Account created and credentials sent.',
-    });
+    console.log(`[Callback] Payment confirmed, user ${paymentSession.user_id} activated`);
+    return NextResponse.json({ status: 'success', message: 'Payment confirmed. Account activated.' });
   } catch (error: unknown) {
     console.error('[Callback Error]', error);
     return NextResponse.json({ message: 'Internal error' }, { status: 500 });
