@@ -12,11 +12,11 @@ function log(msg) {
   logEl.textContent += '\n' + new Date().toISOString().slice(11, 19) + ' ' + msg;
 }
 
-const ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+const ws = new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
 ws.onopen = () => {
   statusEl.textContent = 'CONNECTED!';
   statusEl.style.color = 'green';
-  log('Connected to wss://ws.derivws.com/websockets/v3?app_id=1089');
+  log('Connected to wss://api.derivws.com/trading/v1/options/ws/public');
   
   // Test ticks_history for 1HZ10V
   log('Sending ticks_history for 1HZ10V (count: 100)...');

@@ -1,7 +1,7 @@
 "use client";
 
-const APP_ID = process.env.NEXT_PUBLIC_DERIV_APP_ID || 1089;
-const WS_URL = `wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`;
+// New Deriv API public market-data socket (no authentication needed for ticks)
+const WS_URL = 'wss://api.derivws.com/trading/v1/options/ws/public';
 
 export type TickData = {
   quote: number;
