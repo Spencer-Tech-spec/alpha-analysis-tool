@@ -82,8 +82,15 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ derivAccount, onAuthenticated, 
                 </Field>
               </>
             )}
-            <Field icon={<Mail size={16} />} label="Email">
-              <input type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+            <Field icon={<Mail size={16} />} label={mode === 'signup' ? 'Email' : 'Email or username'}>
+              <input
+                type={mode === 'signup' ? 'email' : 'text'}
+                placeholder={mode === 'signup' ? 'you@example.com' : 'you@example.com or username'}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete={mode === 'signup' ? 'email' : 'username'}
+                required
+              />
             </Field>
             <Field
               icon={<Lock size={16} />}

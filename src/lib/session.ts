@@ -5,8 +5,12 @@ export const SESSION_COOKIE = 'ad_session';
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 function secret(): string {
-  const s = process.env.SESSION_SECRET;
+  const s = process.env.SESSION_SECRET || process.env.NEXTAUTH_SECRET;
   if (s && s.length >= 16) return s;
+  const fallback = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (fallback && fallback.length >= 16) {
+    return createHmac('sha256', 'alpha-session-fallback').update(fallback).digest('hex');
+  }
   if (process.env.NODE_ENV === 'production') {
     throw new Error('SESSION_SECRET must be set (16+ chars) in production.');
   }

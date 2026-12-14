@@ -1,30 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { timingSafeEqual } from 'crypto';
 import { supabase } from '@/lib/supabase';
-import { verifyPassword } from '@/lib/password';
+import { hashPassword, verifyPassword } from '@/lib/password';
 import { setSessionCookie } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const email = String(body.email ?? '').trim().toLowerCase();
+    const identifier = String(body.email ?? '').trim().toLowerCase();
     const password = String(body.password ?? '');
 
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+    if (!identifier || !password) {
+      return NextResponse.json({ error: 'Email/username and password are required' }, { status: 400 });
     }
 
+    const column = identifier.includes('@') ? 'email' : 'username';
     const { data: user } = await supabase
       .from('users')
       .select('id, name, email, status, password_hash')
-      .eq('email', email)
+      .eq(column, identifier)
       .maybeSingle();
 
-    // Same message for unknown email and wrong password.
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
-      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+    let valid = false;
+    let needsHashUpgrade = false;
+    if (user?.password_hash) {
+      if (user.password_hash.startsWith('scrypt$')) {
+        valid = await verifyPassword(password, user.password_hash);
+      } else {
+        // Legacy plaintext password compatibility: verify safely and upgrade to scrypt$
+        const a = Buffer.from(password);
+        const b = Buffer.from(user.password_hash);
+        valid = a.length === b.length && timingSafeEqual(a, b);
+        needsHashUpgrade = valid;
+      }
+    }
+
+    if (!user || !valid) {
+      return NextResponse.json({ error: 'Invalid email/username or password' }, { status: 401 });
     }
     if (user.status === 'suspended') {
       return NextResponse.json({ error: 'Account is suspended' }, { status: 403 });
+    }
+
+    if (needsHashUpgrade) {
+      const upgraded = await hashPassword(password);
+      await supabase.from('users').update({ password_hash: upgraded }).eq('id', user.id);
     }
 
     // pending_payment users are signed in but only get the payment screen
