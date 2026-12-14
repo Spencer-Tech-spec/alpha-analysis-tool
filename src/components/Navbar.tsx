@@ -12,6 +12,11 @@ interface NavbarProps {
   derivAccount: DerivAccount;
 }
 
+function maskLoginId(id: string): string {
+  if (id.length <= 4) return '••••';
+  return `${id.slice(0, 2)}••••${id.slice(-2)}`;
+}
+
 const Navbar: React.FC<NavbarProps> = ({ isSidebarOpen, setSidebarOpen, userName, derivAccount }) => {
   return (
     <nav className="navbar">
@@ -26,10 +31,10 @@ const Navbar: React.FC<NavbarProps> = ({ isSidebarOpen, setSidebarOpen, userName
       </div>
 
       <div className="nav-right">
-        <div className="deriv-chip" title={`${derivAccount.isVirtual ? 'Demo' : 'Real'} account`}>
+        <div className="deriv-chip" title="Deriv account connected">
           <span className={`deriv-dot ${derivAccount.isVirtual ? 'demo' : 'real'}`} />
-          <span className="deriv-id">{derivAccount.loginid}</span>
-          <span className="deriv-bal">{derivAccount.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {derivAccount.currency}</span>
+          <span className="deriv-id">{maskLoginId(derivAccount.loginid)}</span>
+          <span className="deriv-bal">•••• {derivAccount.currency}</span>
         </div>
         <div className="user-badge">
           <span className="user-name">{userName}</span>
