@@ -5,7 +5,6 @@ import { Smartphone, CheckCircle2, XCircle, ShieldCheck, ArrowRight, LogOut, Inf
 import BrandMark from './BrandMark';
 import AuthBackdrop from './AuthBackdrop';
 import FlowSteps from './FlowSteps';
-import { PRICE_USD, PRICE_KES } from '@/lib/pricing';
 
 interface PaymentScreenProps {
   userName: string | null;
@@ -88,8 +87,8 @@ const PaymentScreen: React.FC<PaymentScreenProps> = ({ userName, onPaid, onSignO
             <div className="ax-pane">
               <p className="ax-greet">Almost there{userName ? `, ${userName.split(' ')[0]}` : ''}. Unlock the full tool.</p>
               <div className="ax-price">
-                <span className="ax-price-amt">${PRICE_USD}</span>
-                <span className="ax-price-meta">one-time · lifetime access<small>Charged as KES {PRICE_KES.toLocaleString()} via M-Pesa</small></span>
+                <span className="ax-price-amt">Pay</span>
+                <span className="ax-price-meta">access activation<small>Paid via M-Pesa</small></span>
               </div>
               <ul className="ax-perks">
                 <li><Radio size={15} /> Live Deriv tick analysis</li>
@@ -104,7 +103,7 @@ const PaymentScreen: React.FC<PaymentScreenProps> = ({ userName, onPaid, onSignO
                 </span>
               </label>
               {phoneError && <div className="ax-error" role="alert">{phoneError}</div>}
-              <button className="ax-btn ax-btn-primary" onClick={pay}>Pay ${PRICE_USD} with M-Pesa <ArrowRight size={18} /></button>
+              <button className="ax-btn ax-btn-primary" onClick={pay}>Pay with M-Pesa <ArrowRight size={18} /></button>
               <div className="ax-note"><ShieldCheck size={16} /><span>You&apos;ll get an STK prompt on your phone. Enter your M-Pesa PIN to approve.</span></div>
             </div>
           )}

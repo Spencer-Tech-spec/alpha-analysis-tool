@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 
-const STEPS = ['Connect Deriv', 'Create account', 'Pay $80', 'Start trading'];
+const STEPS = ['Connect Deriv', 'Create account', 'Pay', 'Start trading'];
 
 /** Progress indicator. `current` is 0-based. */
 const FlowSteps: React.FC<{ current: number }> = ({ current }) => (

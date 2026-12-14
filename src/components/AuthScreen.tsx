@@ -114,7 +114,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ derivAccount, onAuthenticated, 
             </button>
           </form>
 
-          {mode === 'signup' && <p className="ax-fine">One-time access fee of <b>$80</b>, paid on the next step.</p>}
+          {mode === 'signup' && <p className="ax-fine">Access fee is paid on the next step.</p>}
         </section>
       </div>
     </div>
